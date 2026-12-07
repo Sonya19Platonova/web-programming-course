@@ -14,18 +14,42 @@ export default function App() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [result, setResult] = useState<any>(null);
 
-  // При запуске загружаем данные
+  // При запуске загрузка данных
   useEffect(() => {
     async function init() {
       try {
         setIsLoading(true);
-        // Загружаем модуль
+        
+        // Загружаем модуль 
         const data = await api.fetchTrainingSet("web-basics");
         setTrainingSet(data);
-        
-        // Создаем попытку
-        const attempt = await api.createAttempt("web-basics");
-        setAttemptId(attempt.id);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const savedAttemptId = urlParams.get("attemptId");
+
+        if (savedAttemptId) {
+          // Если ID есть, восстановление старой попытки
+          try {
+            const existingAttempt = await api.fetchAttempt(savedAttemptId);
+            setAttemptId(existingAttempt.id);
+            setAnswers(existingAttempt.answers);
+            
+            // Показ результата, если попытка завершена
+            if (existingAttempt.status === "submitted") {
+              const res = await api.fetchResult(existingAttempt.id);
+              setResult(res);
+              setIsSubmitted(true);
+            }
+          } catch (e) {
+
+            console.error("Не удалось восстановить, создаем новую");
+            await createNewAttempt();
+          }
+        } else {
+          // Если ID нет, создание новой попытки
+          await createNewAttempt();
+        }
+
         setSelectedId(data.tasks[0].id);
       } catch (err: any) {
         setError(err.message);
@@ -33,6 +57,15 @@ export default function App() {
         setIsLoading(false);
       }
     }
+
+    // Вспомогательная функция для создания новой попытки
+    async function createNewAttempt() {
+      const attempt = await api.createAttempt("web-basics");
+      setAttemptId(attempt.id);
+      // Сохраняем ID в адресную строку браузера (без перезагрузки)
+      window.history.replaceState(null, "", `?attemptId=${attempt.id}`);
+    }
+
     init();
   }, []);
 
@@ -41,7 +74,7 @@ export default function App() {
     if (!attemptId) return;
     try {
       setError(null);
-      // Оптимистичное обновление
+      // Обновление ответа
       const filtered = answers.filter((a) => a.taskId !== newAnswer.taskId);
       setAnswers([...filtered, newAnswer]);
       

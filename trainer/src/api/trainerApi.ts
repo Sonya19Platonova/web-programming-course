@@ -51,3 +51,12 @@ export async function fetchResult(attemptId: string) {
   if (!response.ok) throw new Error("Ошибка загрузки результата");
   return response.json();
 }
+
+// Сохранение попытки
+export async function fetchAttempt(attemptId: string) {
+  const response = await fetch(`${API_URL}/api/attempts/${attemptId}`);
+  if (!response.ok) throw new Error("Попытка не найдена или устарела");
+  return response.json();
+}
+
+
